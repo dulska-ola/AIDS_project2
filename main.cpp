@@ -1,5 +1,6 @@
 #include <iostream>
 #include <cstdlib>
+#include <cstdio>
 #include <ctime>
 using namespace std;
 
@@ -7,13 +8,21 @@ struct Process
 {
     int id_number;
     double time_length;
-    Process(int id_, double time_length_)
+    bool is_completed;
+    Process(int id_, double time_length_, bool completed = true)
     {
         id_number = id_;
         time_length = time_length_;
+        is_completed = completed;
     }
-    Process() {};
+    Process()
+    {
+        id_number = 0;
+        time_length = 0;
+        is_completed = true;
+    }
 };
+
 // my own quick sort algorithm
 void swap(Process &left, Process &right)
 {
@@ -21,11 +30,11 @@ void swap(Process &left, Process &right)
     left = right;
     right = temporary;
 }
-int what_is_bigger_and_whats_not(Process *tasks, int beggining, int finish, bool descending)
+int what_is_bigger_and_whats_not(Process *tasks, int beggining, int finish, bool descending) // that function will put our chosen one in the middle of the array
 {
-    Process theChosenOne = tasks[finish];
-    int i = beggining - 1;
-    for (int j = beggining; j < finish; j++)
+    Process theChosenOne = tasks[finish];    // our chosen one is the last task in the array
+    int i = beggining - 1;                   // i is the element before the start of the array
+    for (int j = beggining; j < finish; j++) // j is the first element of the array
     {
 
         bool should_we_swap = false;
@@ -38,27 +47,46 @@ int what_is_bigger_and_whats_not(Process *tasks, int beggining, int finish, bool
         {
             should_we_swap = true;
         }
-        else if (tasks[j].time_length == theChosenOne.time_length && tasks[j].id_number < theChosenOne.id_number)
+        else if (tasks[j].time_length == theChosenOne.time_length)
         {
-            should_we_swap = true;
+            if (descending && tasks[j].id_number > theChosenOne.id_number)
+            // if its descending then the bigger one should goes first
+            {
+                should_we_swap = true;
+            }
+            else if (!descending && tasks[j].id_number < theChosenOne.id_number)
+            {
+                // if its non descending then the smaller should go first
+                should_we_swap = true;
+            }
         }
+        // generally, if tasks[j] should be at the beggining of the array, it will be, because
+        // we are swapping tasks[j] with tasks[i], so we do move them to the beggiging of the array
         if (should_we_swap)
         {
             i++;
             swap(tasks[i], tasks[j]);
         }
     }
+    // we do that till we reach the last task in the array, then we put it in the right place,
+    //  so in the middle of the array (at index i+1)
     swap(tasks[i + 1], tasks[finish]);
-    return i + 1;
+    return i + 1; // thats why we return i+1, cause thats the place where our chosen one is
 }
 void sorting(Process *tasks, int beggining, int finish, bool descending)
 { // descending = malejąco
     if (beggining < finish)
     {
+        int middle_index = beggining + (finish - beggining) / 2;
+        swap(tasks[middle_index], tasks[finish]);
+
         int theChosenOne_index = what_is_bigger_and_whats_not(tasks, beggining, finish, descending);
-        sorting(tasks, beggining, theChosenOne_index - 1, descending);
-        sorting(tasks, theChosenOne_index + 1, finish, descending);
+        // we end up with the chosen one in the middle, on its left there are shorter tasks(or longer if we are descending way)
+        // and on its right side there are longer tasks(or shorter if we are sorting descending way)
+        sorting(tasks, beggining, theChosenOne_index - 1, descending); // now we sort our left side
+        sorting(tasks, theChosenOne_index + 1, finish, descending);    // and our right side
     }
+    // it goes on and on, in the end we have a sorted array
 }
 
 class MyOwnVector
@@ -75,7 +103,15 @@ public:
         capacity = 2;
         tasks = new Process[capacity]; // we allocate a whole array of memory
     }
-    void insert_task(int index, Process inserted_process)
+    int GetSize() const
+    {
+        return size;
+    }
+    Process GetTask(int index) const
+    {
+        return tasks[index];
+    }
+    void insert_task(int index, const Process &inserted_process)
     {
         if (size == capacity)
         { // if our vector is already full, we have to allocate more memory for a new task
@@ -117,3 +153,288 @@ public:
         delete[] tasks; // so here we neew [] to delete the whole array of memory
     }
 };
+struct Machine
+{
+    MyOwnVector assigned_tasks;
+    double current_queue = 0;
+    Machine()
+    {
+        current_queue = 0;
+    }
+};
+
+void cout_schedule(Machine *machines, int amount_of_machines)
+{
+    double Cmax = 0;   // final execution ending time
+    double sigmaC = 0; // sum of all singular tasks finish times
+
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        // finding Cmax among our machines
+        if (machines[i].current_queue > Cmax)
+        {
+            Cmax = machines[i].current_queue;
+        }
+        // counting of sigmaC
+        double current_time_on_that_machine = 0;
+        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
+        {
+            // co to jest to size tak wsm?? na co my wsm patrzymy tutaj??
+            Process current_task = machines[i].assigned_tasks.GetTask(j);
+            current_time_on_that_machine += current_task.time_length;
+
+            if (current_task.is_completed)
+            {
+                sigmaC += current_time_on_that_machine; // VERY IMPORTANT
+                // here we add all times of all of the tasks from specific machine
+                // BUT ONLY IF that task is completed
+            }
+        }
+    }
+    printf("Cmax: %.0f\nsigmaC: %.0f\n", Cmax, sigmaC);
+
+    // cout of tasks assigned to machines
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        printf("M%d:", i + 1);
+        // we need to calculate that again, the previous time was only for calculating sigmaC
+        double current_time_on_that_machine = 0;
+        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
+        {
+            // wee look at the amount of tasks in queue
+            Process current_task = machines[i].assigned_tasks.GetTask(j);
+            current_time_on_that_machine += current_task.time_length;
+
+            if (current_task.is_completed)
+            {
+                // we go like that through every task, so current time on that machine
+                // for every task is equal to its time of execution on that machine
+                printf("( C%d = %.0f )", current_task.id_number, current_time_on_that_machine);
+            }
+            else
+            {
+                printf("( P%d = %.0f )", current_task.id_number, current_time_on_that_machine);
+            }
+        }
+        printf("\n");
+    }
+}
+
+// algorithms
+void LPT(MyOwnVector &vector, int amount_of_machines)
+{
+    int size = vector.GetSize();
+    if (size == 0)
+    {
+        cout << "No tasks in the vector" << endl;
+        return;
+    }
+    // sorting process
+    Process *tasks_local_copy = new Process[size];
+    for (int i = 0; i < size; i++)
+    {
+        tasks_local_copy[i] = vector.GetTask(i);
+    }
+    sorting(tasks_local_copy, 0, size - 1, true);
+    // preparing the machines
+    Machine *machines = new Machine[amount_of_machines];
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        machines[i].current_queue = 0;
+    }
+    // looking for the machine with the shortest queue
+    // in the first round of assigning tasks to the machines we just assign them one by one, but
+    // in the second round, we look for the machine that has the shortest queue, like
+    // in the grocery shop, when there are two checkouts, one has a klient with a full basket, and
+    // the other one's client is just buing a bottle of water, we will go
+    // to the second one
+    for (int i = 0; i < size; i++)
+    {
+        int fastest_machine = 0;
+        for (int j = 1; j < amount_of_machines; j++)
+        {
+            if (machines[j].current_queue < machines[fastest_machine].current_queue)
+            {
+                fastest_machine = j;
+            }
+        }
+        // now when we found our checkout, we have to stand in the queue
+        machines[fastest_machine].current_queue = machines[fastest_machine].current_queue + tasks_local_copy[i].time_length;
+
+        int index_in_machine_vector = machines[fastest_machine].assigned_tasks.GetSize();
+        machines[fastest_machine].assigned_tasks.insert_task(index_in_machine_vector, tasks_local_copy[i]);
+    }
+    cout_schedule(machines, amount_of_machines);
+    delete[] tasks_local_copy;
+    delete[] machines;
+}
+
+void SPT(MyOwnVector &vector, int amount_of_machines)
+{
+    int size = vector.GetSize();
+    if (size == 0)
+    {
+        cout << "No tasks in the vector" << endl;
+        return;
+    }
+    // sorting process
+    Process *tasks_local_copy = new Process[size];
+    for (int i = 0; i < size; i++)
+    {
+        tasks_local_copy[i] = vector.GetTask(i);
+    }
+    sorting(tasks_local_copy, 0, size - 1, false);
+    // preparing the machines
+    Machine *machines = new Machine[amount_of_machines];
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        machines[i].current_queue = 0;
+    }
+    // here we get to the spt paradox
+    for (int i = 0; i < size; i++)
+    { /*
+         okey, so what is that???
+         our problem is that, STOS tests want us to start assigning tasks starting
+         from the longest ones, and going to the shortest ones
+         BUT if we would assign them like a normal and mentally stable person would do
+          so to machine 1, then 2, then 3, those longest tasks would be
+         first tasks in queues for executions at their machines
+         AND THE INSTRUCTION SAYS that the first tasks that should be executed
+         by the machines are the shortest ones, so the shortest tasks must be first in queue
+         our problem: how to figure out which tasks goes where?
+         example: we have 9 tasks and 3 machines,
+         task      machine
+         9           0
+         8           1
+         7           2
+         6           0 and so on and so on
+         ...
+         1           2
+         so how can we cope with our problem, by still assigning tasks to their machines?
+         we will use modulo(reszta z dzielenia)
+         9%3 =0; 8%3 = 2;
+         we have the right machines assigned to the tasks, and we can quickly calculate
+         which task goes where*/
+        int target_machine = (size - 1 - i) % amount_of_machines;
+
+        machines[target_machine].current_queue += tasks_local_copy[i].time_length;
+
+        int index_in_machine_vector = machines[target_machine].assigned_tasks.GetSize();
+        machines[target_machine].assigned_tasks.insert_task(index_in_machine_vector, tasks_local_copy[i]);
+    }
+    cout_schedule(machines, amount_of_machines);
+    delete[] tasks_local_copy;
+    delete[] machines;
+}
+void B(MyOwnVector &vector, int amount_of_machines)
+{
+    int size = vector.GetSize();
+    if (size == 0)
+    {
+        cout << "No tasks in the vector" << endl;
+        return;
+    }
+    // sorting process
+    Process *tasks_local_copy = new Process[size];
+    for (int i = 0; i < size; i++)
+    {
+        tasks_local_copy[i] = vector.GetTask(i);
+    }
+    Machine *machines = new Machine[amount_of_machines];
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        machines[i].current_queue = 0;
+    }
+    for (int i = 0; i < size; i++)
+    {
+        int fastest_machine = 0;
+        for (int j = 1; j < amount_of_machines; j++)
+        {
+            if (machines[j].current_queue < machines[fastest_machine].current_queue)
+            {
+                fastest_machine = j;
+            }
+        }
+        // now when we found our checkout, we have to stand in the queue
+        machines[fastest_machine].current_queue = machines[fastest_machine].current_queue + tasks_local_copy[i].time_length;
+
+        int index_in_machine_vector = machines[fastest_machine].assigned_tasks.GetSize();
+        machines[fastest_machine].assigned_tasks.insert_task(index_in_machine_vector, tasks_local_copy[i]);
+    }
+    cout_schedule(machines, amount_of_machines);
+    delete[] tasks_local_copy;
+    delete[] machines;
+}
+int main()
+{
+    ios_base::sync_with_stdio(false);
+    cin.tie(NULL);
+
+    int n;
+    // Sprawdzamy, czy plik wejściowy nie jest pusty i czytamy pierwszą liczbę (n)
+    if (!(cin >> n))
+        return 0;
+
+    MyOwnVector main_vector;
+
+    // Wczytywanie początkowych zadań
+    for (int i = 0; i < n; i++)
+    {
+        double time_length;
+        cin >> time_length;
+        // Zgodnie z poleceniem ID to x+1, gdzie x to liczba dodanych zadań (czyli nasz aktualny size wektora)
+        Process new_process(main_vector.GetSize() + 1, time_length);
+        main_vector.insert_task(main_vector.GetSize(), new_process);
+    }
+
+    // Pętla czytająca komendy
+    char command;
+    int task_counter = n; // Zmienna śledząca CAŁKOWITĄ liczbę dodanych zadań, żeby nadawać poprawne ID
+
+    while (cin >> command)
+    {
+        if (command == '+')
+        {
+            int index_to_insert;
+            double time_length;
+            cin >> index_to_insert >> time_length;
+
+            task_counter++; // Zwiększamy licznik wszystkich zadań w historii
+
+            // Instrukcja mówi: "+ k p - dodanie zadania na k-tej pozycji".
+            // W wektorze pozycje liczymy od 0, więc k-ta pozycja (np. 1-sza) to indeks k-1 (czyli 0).
+            Process new_process(task_counter, time_length);
+
+            // Wstawiamy na wyznaczony indeks
+            main_vector.insert_task(index_to_insert - 1, new_process);
+        }
+        else if (command == '-')
+        {
+            int id_to_remove;
+            cin >> id_to_remove;
+            main_vector.remove_task(id_to_remove);
+        }
+        else if (command == 'L')
+        {
+            int machines_count;
+            cin >> machines_count;
+            LPT(main_vector, machines_count);
+        }
+        else if (command == 'S')
+        {
+            int machines_count;
+            cin >> machines_count;
+            SPT(main_vector, machines_count);
+        }
+        // Zostawiamy puste instrukcje dla M i A, żeby system nie rzucił błędem, gdy na nie trafi w teście
+        else if (command == 'B')
+        {
+            int machines_count;
+            cin >> machines_count;
+            B(main_vector, machines_count);
+            // Na razie ignorujemy i czekamy na napisanie algorytmów
+        }
+    }
+
+    return 0;
+}
