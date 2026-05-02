@@ -77,8 +77,9 @@ void sorting(Process *tasks, int beggining, int finish, bool descending)
 { // descending = malejąco
     if (beggining < finish)
     {
-        int middle_index = beggining + (finish - beggining) / 2;
-        swap(tasks[middle_index], tasks[finish]);
+        int middle_index = beggining + (finish - beggining) / 2; // we are saving time here, because we are using quick sort algorithm, the first part of sorting porcess
+        swap(tasks[middle_index], tasks[finish]);                // is taking our chosen one and palcing it in the middle of the array, and that is exactly what we are doing here
+        // instead of running what is bigger and what is not for the chosen one, we are just swaping it with the middle task of the array, its much faster
 
         int theChosenOne_index = what_is_bigger_and_whats_not(tasks, beggining, finish, descending);
         // we end up with the chosen one in the middle, on its left there are shorter tasks(or longer if we are descending way)
@@ -191,7 +192,7 @@ void cout_schedule(Machine *machines, int amount_of_machines)
             }
         }
     }
-    printf("Cmax: %.0f\nsigmaC: %.0f\n", Cmax, sigmaC);
+    printf("Cmax: %g\nsigmaC: %g\n", Cmax, sigmaC);
 
     // cout of tasks assigned to machines
     for (int i = 0; i < amount_of_machines; i++)
@@ -209,11 +210,11 @@ void cout_schedule(Machine *machines, int amount_of_machines)
             {
                 // we go like that through every task, so current time on that machine
                 // for every task is equal to its time of execution on that machine
-                printf("( C%d = %.0f )", current_task.id_number, current_time_on_that_machine);
+                printf("( C%d = %g )", current_task.id_number, current_time_on_that_machine);
             }
             else
             {
-                printf("( P%d = %.0f )", current_task.id_number, current_time_on_that_machine);
+                printf("( P%d = %g )", current_task.id_number, current_time_on_that_machine);
             }
         }
         printf("\n");
@@ -365,6 +366,80 @@ void B(MyOwnVector &vector, int amount_of_machines)
     delete[] tasks_local_copy;
     delete[] machines;
 }
+void M(MyOwnVector &vector, int amount_of_machines){
+    double sum_times_of_all_tasks =0;
+    double the_longest_tasks_length=0;
+    for(int i=0;i<vector.GetSize();i++){
+        sum_times_of_all_tasks += vector.GetTask(i).time_length;
+        double that_tasks_length = vector.GetTask(i).time_length;
+        if(that_tasks_length > the_longest_tasks_length){
+            the_longest_tasks_length = that_tasks_length;
+        }
+    }
+    //we needed to calculate the sum and find the longest task because
+    //the formula for C_opt is max((sum/amount of machines), the longest task)
+    //now we will calculate C_opt
+    double sum_dividedBy_machines = sum_times_of_all_tasks/amount_of_machines;
+    double C_opt = 0;
+    if(sum_dividedBy_machines > the_longest_tasks_length){
+        C_opt = sum_dividedBy_machines;
+    }
+    else{
+        C_opt = the_longest_tasks_length;
+    }
+    //now we have our optimal Cmax, we have to take care of the tasks on the machines
+    Machine *machines = new Machine[amount_of_machines];
+    int current_machine = 0;
+    double time_left_on_machine = C_opt;    //we have an array of machines
+
+    for(int i=0;i<vector.GetSize();i++){
+        Process current_task = vector.GetTask(i);   //we go through every task(on our main vector)
+        //if the task will fit on that machine
+        if(current_task.time_length <= time_left_on_machine+ 0.000001){
+            //we mark the task as done
+           current_task.is_completed = true;
+           //we add that tasks's length to the machine 
+           machines[current_machine].current_queue += current_task.time_length;
+            //we put that task into the queue, physically (we put it at the end of machines array)
+           int index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
+           machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, current_task);
+            //we reduce the time left for that machine to reach C_opt
+           time_left_on_machine -= current_task.time_length;
+
+            //VERY IMPORTANT  if the machine will run out of time, it will reach C_opt
+            //we move to the next machine
+           if(time_left_on_machine <= 0.000001 && current_machine < amount_of_machines -1){
+            current_machine++;
+            time_left_on_machine = C_opt;
+           }
+        }
+        else{   //if we are here, that means that we have to move part of
+        //our task to the next machine, so we have to devide our task in two parts for that
+            Process part_in = current_task;
+            part_in.time_length = time_left_on_machine;
+            part_in.is_completed = true;
+            machines[current_machine].current_queue += part_in.time_length;
+
+            int index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
+            machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, part_in);
+            
+            double remaining_time_of_the_task = current_task.time_length - part_in.time_length;
+            current_machine++;
+            time_left_on_machine = C_opt;
+            Process part_adopted = current_task;
+            part_adopted.time_length = remaining_time_of_the_task;
+            part_adopted.is_completed = false;
+            machines[current_machine].current_queue += part_adopted.time_length;
+
+            index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
+            machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, part_adopted);
+            time_left_on_machine -= part_adopted.time_length;
+
+        }
+    }
+    cout_schedule(machines, amount_of_machines);
+    delete[]machines;
+}
 int main()
 {
     ios_base::sync_with_stdio(false);
@@ -432,6 +507,13 @@ int main()
             int machines_count;
             cin >> machines_count;
             B(main_vector, machines_count);
+            // Na razie ignorujemy i czekamy na napisanie algorytmów
+        }
+        else if (command == 'M')
+        {
+            int machines_count;
+            cin >> machines_count;
+            M(main_vector, machines_count);
             // Na razie ignorujemy i czekamy na napisanie algorytmów
         }
     }
