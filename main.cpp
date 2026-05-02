@@ -440,6 +440,40 @@ void M(MyOwnVector &vector, int amount_of_machines){
     cout_schedule(machines, amount_of_machines);
     delete[]machines;
 }
+void help_for_A(MyOwnVector &vector, int amount_of_machines, int current_task_index, double *machine_loads, double &best_Cmax) {
+    if(current_task_index==vector.GetSize()){
+        double current_said_Cmax = 0.0;
+        for(int i=0;i<amount_of_machines;i++){
+            if(machine_loads[i]>current_said_Cmax){
+                current_said_Cmax = machine_loads[i];
+            }
+        }
+        if(current_said_Cmax < best_Cmax){
+            best_Cmax = current_said_Cmax;  //why? we wrote a random value for best_Cmax,a super high one, we assume that real best_Cmax will be smaller than that, so we have to go
+            //down to that real best_Cmax value
+            //basically that our way of finding the best_Cmax
+        }
+        return;
+    }
+    //if we didnt go inside that if, then we didnt finish creating a schedule for machines, we have to decide where we should put our task
+    double task_time = vector.GetTask(current_task_index).time_length;
+    for(int i=0;i<amount_of_machines;i++){
+        machine_loads[i] += task_time;
+        help_for_A(vector, amount_of_machines, current_task_index + 1, machine_loads, best_Cmax);
+        machine_loads[i] -= task_time;
+    }
+}
+void A(MyOwnVector &vector,int amount_of_machines){
+    //that function is for finding the fastest Cmax possible
+    double *machines_loads = new double[amount_of_machines];    //we create an array which has queues of all our machines
+    for(int i=0;i<amount_of_machines;i++){
+        machines_loads[i]=0;
+    }   //at the beggining we assign 0 to all of them
+    double best_Cmax = 999999.0;    //some random large value so we can go down to our normal ones
+    help_for_A(vector, amount_of_machines, 0, machines_loads, best_Cmax);   //that zero is for the index of the task, we start with the very first task in out main vector
+    printf("Copt: %g\n", best_Cmax);
+    delete[]machines_loads;
+}
 int main()
 {
     ios_base::sync_with_stdio(false);
@@ -514,6 +548,13 @@ int main()
             int machines_count;
             cin >> machines_count;
             M(main_vector, machines_count);
+            // Na razie ignorujemy i czekamy na napisanie algorytmów
+        }
+        else if (command == 'A')
+        {
+            int machines_count;
+            cin >> machines_count;
+            A(main_vector, machines_count);
             // Na razie ignorujemy i czekamy na napisanie algorytmów
         }
     }
