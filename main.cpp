@@ -366,55 +366,64 @@ void B(MyOwnVector &vector, int amount_of_machines)
     delete[] tasks_local_copy;
     delete[] machines;
 }
-void M(MyOwnVector &vector, int amount_of_machines){
-    double sum_times_of_all_tasks =0;
-    double the_longest_tasks_length=0;
-    for(int i=0;i<vector.GetSize();i++){
+void M(MyOwnVector &vector, int amount_of_machines)
+{
+    double sum_times_of_all_tasks = 0;
+    double the_longest_tasks_length = 0;
+    for (int i = 0; i < vector.GetSize(); i++)
+    {
         sum_times_of_all_tasks += vector.GetTask(i).time_length;
         double that_tasks_length = vector.GetTask(i).time_length;
-        if(that_tasks_length > the_longest_tasks_length){
+        if (that_tasks_length > the_longest_tasks_length)
+        {
             the_longest_tasks_length = that_tasks_length;
         }
     }
-    //we needed to calculate the sum and find the longest task because
-    //the formula for C_opt is max((sum/amount of machines), the longest task)
-    //now we will calculate C_opt
-    double sum_dividedBy_machines = sum_times_of_all_tasks/amount_of_machines;
+    // we needed to calculate the sum and find the longest task because
+    // the formula for C_opt is max((sum/amount of machines), the longest task)
+    // now we will calculate C_opt
+    double sum_dividedBy_machines = sum_times_of_all_tasks / amount_of_machines;
     double C_opt = 0;
-    if(sum_dividedBy_machines > the_longest_tasks_length){
+    if (sum_dividedBy_machines > the_longest_tasks_length)
+    {
         C_opt = sum_dividedBy_machines;
     }
-    else{
+    else
+    {
         C_opt = the_longest_tasks_length;
     }
-    //now we have our optimal Cmax, we have to take care of the tasks on the machines
+    // now we have our optimal Cmax, we have to take care of the tasks on the machines
     Machine *machines = new Machine[amount_of_machines];
     int current_machine = 0;
-    double time_left_on_machine = C_opt;    //we have an array of machines
+    double time_left_on_machine = C_opt; // we have an array of machines
 
-    for(int i=0;i<vector.GetSize();i++){
-        Process current_task = vector.GetTask(i);   //we go through every task(on our main vector)
-        //if the task will fit on that machine
-        if(current_task.time_length <= time_left_on_machine+ 0.000001){
-            //we mark the task as done
-           current_task.is_completed = true;
-           //we add that tasks's length to the machine 
-           machines[current_machine].current_queue += current_task.time_length;
-            //we put that task into the queue, physically (we put it at the end of machines array)
-           int index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
-           machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, current_task);
-            //we reduce the time left for that machine to reach C_opt
-           time_left_on_machine -= current_task.time_length;
+    for (int i = 0; i < vector.GetSize(); i++)
+    {
+        Process current_task = vector.GetTask(i); // we go through every task(on our main vector)
+        // if the task will fit on that machine
+        if (current_task.time_length <= time_left_on_machine + 0.000001)
+        {
+            // we mark the task as done
+            current_task.is_completed = true;
+            // we add that tasks's length to the machine
+            machines[current_machine].current_queue += current_task.time_length;
+            // we put that task into the queue, physically (we put it at the end of machines array)
+            int index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
+            machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, current_task);
+            // we reduce the time left for that machine to reach C_opt
+            time_left_on_machine -= current_task.time_length;
 
-            //VERY IMPORTANT  if the machine will run out of time, it will reach C_opt
-            //we move to the next machine
-           if(time_left_on_machine <= 0.000001 && current_machine < amount_of_machines -1){
-            current_machine++;
-            time_left_on_machine = C_opt;
-           }
+            // VERY IMPORTANT  if the machine will run out of time, it will reach C_opt
+            // we move to the next machine
+            if (time_left_on_machine <= 0.000001 && current_machine < amount_of_machines - 1)
+            {
+                current_machine++;
+                time_left_on_machine = C_opt;
+            }
         }
-        else{   //if we are here, that means that we have to move part of
-        //our task to the next machine, so we have to devide our task in two parts for that
+        else
+        { // if we are here, that means that we have to move part of
+            // our task to the next machine, so we have to devide our task in two parts for that
             Process part_in = current_task;
             part_in.time_length = time_left_on_machine;
             part_in.is_completed = true;
@@ -422,7 +431,7 @@ void M(MyOwnVector &vector, int amount_of_machines){
 
             int index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
             machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, part_in);
-            
+
             double remaining_time_of_the_task = current_task.time_length - part_in.time_length;
             current_machine++;
             time_left_on_machine = C_opt;
@@ -434,45 +443,52 @@ void M(MyOwnVector &vector, int amount_of_machines){
             index_in_machine_vector = machines[current_machine].assigned_tasks.GetSize();
             machines[current_machine].assigned_tasks.insert_task(index_in_machine_vector, part_adopted);
             time_left_on_machine -= part_adopted.time_length;
-
         }
     }
     cout_schedule(machines, amount_of_machines);
-    delete[]machines;
+    delete[] machines;
 }
-void help_for_A(MyOwnVector &vector, int amount_of_machines, int current_task_index, double *machine_loads, double &best_Cmax) {
-    if(current_task_index==vector.GetSize()){
+void help_for_A(MyOwnVector &vector, int amount_of_machines, int current_task_index, double *machine_loads, double &best_Cmax)
+{
+    if (current_task_index == vector.GetSize())
+    {
         double current_said_Cmax = 0.0;
-        for(int i=0;i<amount_of_machines;i++){
-            if(machine_loads[i]>current_said_Cmax){
+        for (int i = 0; i < amount_of_machines; i++)
+        {
+            if (machine_loads[i] > current_said_Cmax)
+            {
                 current_said_Cmax = machine_loads[i];
             }
         }
-        if(current_said_Cmax < best_Cmax){
-            best_Cmax = current_said_Cmax;  //why? we wrote a random value for best_Cmax,a super high one, we assume that real best_Cmax will be smaller than that, so we have to go
-            //down to that real best_Cmax value
-            //basically that our way of finding the best_Cmax
+        if (current_said_Cmax < best_Cmax)
+        {
+            best_Cmax = current_said_Cmax; // why? we wrote a random value for best_Cmax,a super high one, we assume that real best_Cmax will be smaller than that, so we have to go
+            // down to that real best_Cmax value
+            // basically that our way of finding the best_Cmax
         }
         return;
     }
-    //if we didnt go inside that if, then we didnt finish creating a schedule for machines, we have to decide where we should put our task
+    // if we didnt go inside that if, then we didnt finish creating a schedule for machines, we have to decide where we should put our task
     double task_time = vector.GetTask(current_task_index).time_length;
-    for(int i=0;i<amount_of_machines;i++){
+    for (int i = 0; i < amount_of_machines; i++)
+    {
         machine_loads[i] += task_time;
         help_for_A(vector, amount_of_machines, current_task_index + 1, machine_loads, best_Cmax);
         machine_loads[i] -= task_time;
     }
 }
-void A(MyOwnVector &vector,int amount_of_machines){
-    //that function is for finding the fastest Cmax possible
-    double *machines_loads = new double[amount_of_machines];    //we create an array which has queues of all our machines
-    for(int i=0;i<amount_of_machines;i++){
-        machines_loads[i]=0;
-    }   //at the beggining we assign 0 to all of them
-    double best_Cmax = 999999.0;    //some random large value so we can go down to our normal ones
-    help_for_A(vector, amount_of_machines, 0, machines_loads, best_Cmax);   //that zero is for the index of the task, we start with the very first task in out main vector
+void A(MyOwnVector &vector, int amount_of_machines)
+{
+    // that function is for finding the fastest Cmax possible
+    double *machines_loads = new double[amount_of_machines]; // we create an array which has queues of all our machines
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        machines_loads[i] = 0;
+    } // at the beggining we assign 0 to all of them
+    double best_Cmax = 999999.0;                                          // some random large value so we can go down to our normal ones
+    help_for_A(vector, amount_of_machines, 0, machines_loads, best_Cmax); // that zero is for the index of the task, we start with the very first task in out main vector
     printf("Copt: %g\n", best_Cmax);
-    delete[]machines_loads;
+    delete[] machines_loads;
 }
 int main()
 {
