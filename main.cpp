@@ -2,6 +2,9 @@
 #include <cstdio>
 #include <ctime>
 using namespace std;
+#define tolerance_margin 0.000001
+// in my code i use saying array and vector in the comments, because everything works on arrays, but
+// i wrote the class vector to handle working on arrays
 
 struct Process
 {
@@ -22,7 +25,7 @@ struct Process
     }
 };
 
-// my own quick sort algorithm
+// quick sort algorithm
 void swap(Process &left, Process &right)
 {
     Process temporary = left; // literally just swaping one with another
@@ -222,7 +225,6 @@ void print_machines_schedule(Machine *machines, int amount_of_machines)
         printf("\n");
     }
 }
-
 void cout_schedule(Machine *machines, int amount_of_machines)
 {
     calculating_and_printing_Cmax_sigmaC(machines, amount_of_machines);
@@ -232,29 +234,11 @@ void cout_schedule(Machine *machines, int amount_of_machines)
 
 void assign_task_to_machine(Machine &machine, Process task)
 {
-    // we add time of the task to the queue
+    // we add time of the task to machines queue(time of all tasks on that machine)
     machine.current_queue += task.time_length;
     // we put the task physically in the array
     int index = machine.assigned_tasks.GetSize();
     machine.assigned_tasks.insert_task(index, task);
-}
-void split_and_assign_task_to_next_machine(Machine *machines, int &current_machine, Process &current_task, double &time_left_on_machine, double C_opt)
-{
-    Process part_in = current_task;
-    part_in.time_length = time_left_on_machine;
-    part_in.is_completed = true; // for the right output, tasks were being marked as done before their part_in was done
-    assign_task_to_machine(machines[current_machine], part_in);
-
-    double remaining_time_of_the_task = current_task.time_length - part_in.time_length;
-    current_machine++;
-    time_left_on_machine = C_opt;
-
-    Process part_adopted = current_task;
-    part_adopted.time_length = remaining_time_of_the_task;
-    part_adopted.is_completed = false;
-
-    assign_task_to_machine(machines[current_machine], part_adopted);
-    time_left_on_machine -= part_adopted.time_length;
 }
 int find_fastest_machine(Machine *machines, int amount_of_machines)
 {
@@ -296,7 +280,7 @@ Process *creating_local_copy_of_mainVector(MyOwnVector &vector, int size)
 }
 // algorithms
 void B(MyOwnVector &vector, int amount_of_machines)
-{
+{ // we assign tasks by finding the fastest machine, without sorting the vector
     int size = vector.GetSize();
     if (size == 0)
     {
@@ -309,7 +293,7 @@ void B(MyOwnVector &vector, int amount_of_machines)
     delete[] tasks_local_copy;
 }
 void LPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_copy, bool &vector_changed)
-{
+{ // we sort the vector in a descending way, so we assign tasks starting from the longest one
     int size = vector.GetSize();
     if (size == 0)
     {
@@ -327,7 +311,12 @@ void LPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
     distribute_tasks_among_machines(sorted_tasks_copy, size, amount_of_machines);
 }
 void SPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_copy, bool &vector_changed)
-{
+{ // we sort the vector in a non descending way, we start assigning from the shortest ones, but:
+    // STOS wants us to assign the tasks starting from the longest ones - meaning: tasks are assigned to those machines
+    //  to which they would have been assigned if we would start assigning tasks starting from the longest ones
+    //  but also the shortest ones are the tasks that should be executed first
+    // so we have to calculate which tasks should be assigned to which machine
+    // we use modulo to do that, example: 1%3=2; 2%3=1; 3%3=0 etc.
     int size = vector.GetSize();
     if (size == 0)
     {
@@ -346,29 +335,7 @@ void SPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
     Machine *machines = new Machine[amount_of_machines];
     // here we get to the spt paradox
     for (int i = 0; i < size; i++)
-    { /*
-         okey, so what is that???
-         our problem is that, STOS tests want us to start assigning tasks starting
-         from the longest ones, and going to the shortest ones
-         BUT if we would assign them like a normal and mentally stable person would do
-          so to machine 1, then 2, then 3, those longest tasks would be
-         first tasks in queues for executions at their machines
-         AND THE INSTRUCTION SAYS that the first tasks that should be executed
-         by the machines are the shortest ones, so the shortest tasks must be first in queue
-         our problem: how to figure out which tasks goes where?
-         example: we have 9 tasks and 3 machines,
-         task      machine
-         9           0
-         8           1
-         7           2
-         6           0 and so on and so on
-         ...
-         1           2
-         so how can we cope with our problem, by still assigning tasks to their machines?
-         we will use modulo(reszta z dzielenia)
-         9%3 =0; 8%3 = 2;
-         we have the right machines assigned to the tasks, and we can quickly calculate
-         which task goes where*/
+    { // here goes our magic modulo
         int target_machine = (size - 1 - i) % amount_of_machines;
         assign_task_to_machine(machines[target_machine], sorted_tasks_copy[i]);
     }
@@ -377,7 +344,8 @@ void SPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
 }
 
 double calculate_C_opt(MyOwnVector &vector, int amount_of_machines)
-{
+{ // calculating the optimal time for all of the machines to finish work,
+    // we try to assign tasks in such a way that all of the machines will finish more or less at the same time
     double sum_times_of_all_tasks = 0;
     double the_longest_tasks_length = 0;
     for (int i = 0; i < vector.GetSize(); i++)
@@ -402,19 +370,38 @@ double calculate_C_opt(MyOwnVector &vector, int amount_of_machines)
         return the_longest_tasks_length;
     }
 }
-void M(MyOwnVector &vector, int amount_of_machines)
+void split_and_assign_task_to_next_machine(Machine *machines, int &current_machine, Process &current_task, double &time_left_on_machine, double C_opt)
 {
+    // filling up the current machine to its limits
+    Process part_in = current_task;
+    part_in.time_length = time_left_on_machine; // part of the task that will fit on that machine
+    part_in.is_completed = true;                // for the right output, tasks were being marked as done before their part_in was done
+    assign_task_to_machine(machines[current_machine], part_in);
+    // moving to the next machine
+    double remaining_time_of_the_task = current_task.time_length - part_in.time_length;
+    current_machine++;
+    time_left_on_machine = C_opt; // time left of the machine to which we are putting the rest of the task will be the same as c_opt
+    // placing the rest of the task on the next machine
+    Process part_adopted = current_task;
+    part_adopted.time_length = remaining_time_of_the_task;
+    part_adopted.is_completed = false;
+
+    assign_task_to_machine(machines[current_machine], part_adopted);
+    time_left_on_machine -= part_adopted.time_length;
+}
+void M(MyOwnVector &vector, int amount_of_machines)
+{ // that algorithm is for reaching C_opt, and for cutting tasks, in case if the task wont fully fit on the machine
     double C_opt = calculate_C_opt(vector, amount_of_machines);
     // now we have our optimal Cmax, we have to take care of the tasks on the machines
     Machine *machines = new Machine[amount_of_machines];
     int current_machine = 0;
-    double time_left_on_machine = C_opt; // we have an array of machines
+    double time_left_on_machine = C_opt;
 
     for (int i = 0; i < vector.GetSize(); i++)
     {
         Process current_task = vector.GetTask(i); // we go through every task(on our main vector)
         // if the task will fit on that machine
-        if (current_task.time_length <= time_left_on_machine + 0.000001)
+        if (current_task.time_length <= time_left_on_machine + tolerance_margin)
         {
             // we mark the task as done
             current_task.is_completed = true;
@@ -425,7 +412,7 @@ void M(MyOwnVector &vector, int amount_of_machines)
 
             // VERY IMPORTANT  if the machine will run out of time, it will reach C_opt
             // we move to the next machine
-            if (time_left_on_machine <= 0.000001 && current_machine < amount_of_machines - 1)
+            if (time_left_on_machine <= tolerance_margin && current_machine < amount_of_machines - 1) //-1 because the array indexes starts at 0
             {
                 current_machine++;
                 time_left_on_machine = C_opt;
@@ -440,44 +427,45 @@ void M(MyOwnVector &vector, int amount_of_machines)
     cout_schedule(machines, amount_of_machines);
     delete[] machines;
 }
+
 void help_for_A(MyOwnVector &vector, int amount_of_machines, int current_task_index, double *machine_loads, double &best_Cmax)
-{
+{ // recurent function, checks every single possibility of assigning tasks, and finds the best, the fastest way
     if (current_task_index == vector.GetSize())
     {
         double current_said_Cmax = 0.0;
         for (int i = 0; i < amount_of_machines; i++)
         {
-            if (machine_loads[i] > current_said_Cmax)
+            if (machine_loads[i] > current_said_Cmax) // we compare the time of one machine because the time when all machines
+            // finish working is the same time when the last machine stops working
+            // so that machine had the longest queue
             {
                 current_said_Cmax = machine_loads[i];
             }
         }
         if (current_said_Cmax < best_Cmax)
         {
-            best_Cmax = current_said_Cmax; // why? we wrote a random value for best_Cmax,a super high one, we assume that real best_Cmax will be smaller than that, so we have to go
-            // down to that real best_Cmax value
-            // basically that our way of finding the best_Cmax
+            best_Cmax = current_said_Cmax; // we try to find the smallest Cmax of course, that why we check if its lower than so far best Cmax
         }
         return;
     }
     // if we didnt go inside that if, then we didnt finish creating a schedule for machines, we have to decide where we should put our task
     double task_time = vector.GetTask(current_task_index).time_length;
     for (int i = 0; i < amount_of_machines; i++)
-    {
-        machine_loads[i] += task_time;
-        help_for_A(vector, amount_of_machines, current_task_index + 1, machine_loads, best_Cmax);
-        machine_loads[i] -= task_time;
+    {                                                                                             // those 3 lines actually check all of the options for assigning tasks to the machines
+        machine_loads[i] += task_time;                                                            // put the task on machine i
+        help_for_A(vector, amount_of_machines, current_task_index + 1, machine_loads, best_Cmax); // go deeper to see all the options
+        machine_loads[i] -= task_time;                                                            // remove task from machine to check the next machine
     }
 }
 void A(MyOwnVector &vector, int amount_of_machines)
-{
-    // that function is for finding the fastest Cmax possible
-    double *machines_loads = new double[amount_of_machines]; // we create an array which has queues of all our machines
+{                                                            // that function is for finding the fastest Cmax possible(assign tasks in such way that the machines will finish tasks the fastest)
+    double *machines_loads = new double[amount_of_machines]; // we create an array which will have queues of all our machines
     for (int i = 0; i < amount_of_machines; i++)
     {
-        machines_loads[i] = 0;
-    } // at the beggining we assign 0 to all of them
-    double best_Cmax = 0.0; // we calculate the absolute worst (the longest) Cmax possible
+        machines_loads[i] = 0; // at the beggining we assign 0 to all of them
+    }
+    double best_Cmax = 0.0;
+    // we calculate the absolute worst (the longest) Cmax possible
     for (int i = 0; i < vector.GetSize(); i++)
     { // that is the sum of all tasks lengths
         best_Cmax += vector.GetTask(i).time_length;
@@ -492,13 +480,10 @@ void handle_task_addition_command(MyOwnVector &main_vector, int &task_counter, b
     int index_to_insert;
     double time_length;
     cin >> index_to_insert >> time_length;
-    task_counter++; // Zwiększamy licznik wszystkich zadań w historii
-    // Instrukcja mówi: "+ k p - dodanie zadania na k-tej pozycji".
-    // W wektorze pozycje liczymy od 0, więc k-ta pozycja (np. 1-sza) to indeks k-1 (czyli 0).
-    Process new_process(task_counter, time_length);
-    // Wstawiamy na wyznaczony indeks
-    main_vector.insert_task(index_to_insert - 1, new_process);
-    lpt_vector_changed = true;
+    task_counter++;
+    Process new_process(task_counter, time_length);            // task counter is its ID
+    main_vector.insert_task(index_to_insert - 1, new_process); //-1 because the array is indexed from 0
+    lpt_vector_changed = true;                                 // we mark that the array was changed
     spt_vector_changed = true;
 }
 void handle_task_removal_command(MyOwnVector &main_vector, bool &lpt_vector_changed, bool &spt_vector_changed)
@@ -506,7 +491,7 @@ void handle_task_removal_command(MyOwnVector &main_vector, bool &lpt_vector_chan
     int id_to_remove;
     cin >> id_to_remove;
     main_vector.remove_task(id_to_remove);
-    lpt_vector_changed = true;
+    lpt_vector_changed = true; // we mark that the array was changed
     spt_vector_changed = true;
 }
 void handle_algorithms_commands(char command, MyOwnVector &main_vector, Process *&lpt_sorted_tasks, Process *&spt_sorted_tasks, bool &lpt_vector_changed, bool &spt_vector_changed)
@@ -535,8 +520,8 @@ void handle_algorithms_commands(char command, MyOwnVector &main_vector, Process 
 void handle_commands(MyOwnVector &main_vector, int initial_task_amount)
 {
     char command;
-    int task_counter = initial_task_amount; // Zmienna śledząca CAŁKOWITĄ liczbę dodanych zadań, żeby nadawać poprawne ID
-    Process *lpt_sorted_tasks = nullptr;
+    int task_counter = initial_task_amount;
+    Process *lpt_sorted_tasks = nullptr; // we will remember the last version of sorted array of tasks for lpt and spt
     Process *spt_sorted_tasks = nullptr;
     bool lpt_vector_changed = true;
     bool spt_vector_changed = true;
@@ -561,26 +546,7 @@ void handle_commands(MyOwnVector &main_vector, int initial_task_amount)
         case 'A':
         case 'M':
         {
-            int machines_count;
-            cin >> machines_count;
-            switch (command)
-            {
-            case 'L':
-                LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed);
-                break;
-            case 'S':
-                SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed);
-                break;
-            case 'B':
-                B(main_vector, machines_count);
-                break;
-            case 'M':
-                M(main_vector, machines_count);
-                break;
-            case 'A':
-                A(main_vector, machines_count);
-                break;
-            }
+            handle_algorithms_commands(command, main_vector, lpt_sorted_tasks, spt_sorted_tasks, lpt_vector_changed, spt_vector_changed);
             break;
         }
         default:
@@ -593,24 +559,22 @@ void handle_commands(MyOwnVector &main_vector, int initial_task_amount)
     delete[] spt_sorted_tasks;
 }
 int main()
-{
+{ // faster input output operations
     ios_base::sync_with_stdio(false);
     cin.tie(NULL);
 
     MyOwnVector main_vector;
     int initial_task_amount;
-    // Sprawdzamy, czy plik wejściowy nie jest pusty i czytamy pierwszą liczbę (n)
     if (!(cin >> initial_task_amount))
     {
         return 0;
     }
 
-    // Wczytywanie początkowych zadań
     for (int i = 0; i < initial_task_amount; i++)
     {
         double time_length;
         cin >> time_length;
-        // Zgodnie z poleceniem ID to x+1, gdzie x to liczba dodanych zadań (czyli nasz aktualny size wektora)
+        // Id is x+1 (where x is our current size of the vector), ID is indexed from 1, but is inserted to the vector at index 0
         Process new_process(main_vector.GetSize() + 1, time_length);
         main_vector.insert_task(main_vector.GetSize(), new_process);
     }
