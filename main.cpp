@@ -324,7 +324,6 @@ void LPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
     }
     distribute_tasks_among_machines(sorted_tasks_copy, size, amount_of_machines);
 }
-
 void SPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_copy, bool &vector_changed)
 {
     int size = vector.GetSize();
@@ -401,7 +400,6 @@ double calculate_C_opt(MyOwnVector &vector, int amount_of_machines)
         return the_longest_tasks_length;
     }
 }
-
 void M(MyOwnVector &vector, int amount_of_machines)
 {
     double C_opt = calculate_C_opt(vector, amount_of_machines);
@@ -486,20 +484,101 @@ void A(MyOwnVector &vector, int amount_of_machines)
     printf("Copt: %g\n", best_Cmax);
     delete[] machines_loads;
 }
+
+void handle_task_addition_command(MyOwnVector &main_vector, int &task_counter, bool &lpt_vector_changed, bool &spt_vector_changed){
+    int index_to_insert;
+    double time_length;
+    cin >> index_to_insert >> time_length;
+    task_counter++; // Zwiększamy licznik wszystkich zadań w historii
+    // Instrukcja mówi: "+ k p - dodanie zadania na k-tej pozycji".
+    // W wektorze pozycje liczymy od 0, więc k-ta pozycja (np. 1-sza) to indeks k-1 (czyli 0).
+    Process new_process(task_counter, time_length);
+    // Wstawiamy na wyznaczony indeks
+    main_vector.insert_task(index_to_insert - 1, new_process);
+    lpt_vector_changed = true;
+    spt_vector_changed = true;
+}
+void handle_task_removal_command(MyOwnVector &main_vector, bool &lpt_vector_changed, bool &spt_vector_changed){
+    int id_to_remove;
+    cin >> id_to_remove;
+    main_vector.remove_task(id_to_remove);
+    lpt_vector_changed = true;
+    spt_vector_changed = true;
+}
+void handle_algorithms_commands(char command, MyOwnVector &main_vector, Process *&lpt_sorted_tasks, Process *&spt_sorted_tasks, bool &lpt_vector_changed, bool &spt_vector_changed){
+    int machines_count;
+    cin >> machines_count;
+    switch (command)
+    {
+        case 'L': LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed); break;
+        case 'S': SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed); break;
+        case 'B': B(main_vector, machines_count); break;
+        case 'M': M(main_vector, machines_count); break;
+        case 'A': A(main_vector, machines_count); break;
+    }
+}
+void handle_commands(MyOwnVector &main_vector, int initial_task_amount){
+    char command;
+    int task_counter = initial_task_amount; // Zmienna śledząca CAŁKOWITĄ liczbę dodanych zadań, żeby nadawać poprawne ID
+    Process *lpt_sorted_tasks = nullptr;
+    Process *spt_sorted_tasks = nullptr;
+    bool lpt_vector_changed = true;
+    bool spt_vector_changed = true;
+
+    while (cin >> command)
+    {
+        switch(command)
+        {
+            case '+':
+            {
+                handle_task_addition_command(main_vector, task_counter, lpt_vector_changed, spt_vector_changed);
+                break;
+            }
+            case '-':
+            {
+                handle_task_removal_command(main_vector, lpt_vector_changed, spt_vector_changed);
+                break;
+            }
+            case 'L':
+            case 'B':
+            case 'S':
+            case 'A':
+            case 'M':
+            {
+                int machines_count;
+                cin >> machines_count;
+               switch (command)
+                {
+                    case 'L': LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed); break;
+                    case 'S': SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed); break;
+                    case 'B': B(main_vector, machines_count); break;
+                    case 'M': M(main_vector, machines_count); break;
+                    case 'A': A(main_vector, machines_count); break;
+                }
+                break;
+            }
+            default:{
+                break;
+            }
+        }
+    }
+    delete[] lpt_sorted_tasks;
+    delete[] spt_sorted_tasks;
+}
 int main()
 {
     ios_base::sync_with_stdio(false);
     cin.tie(NULL);
 
-    int n;
-    // Sprawdzamy, czy plik wejściowy nie jest pusty i czytamy pierwszą liczbę (n)
-    if (!(cin >> n))
-        return 0;
-
     MyOwnVector main_vector;
+    int initial_task_amount;
+    // Sprawdzamy, czy plik wejściowy nie jest pusty i czytamy pierwszą liczbę (n)
+    if (!(cin >> initial_task_amount)){
+        return 0;
+    }
 
     // Wczytywanie początkowych zadań
-    for (int i = 0; i < n; i++)
+    for (int i = 0; i < initial_task_amount; i++)
     {
         double time_length;
         cin >> time_length;
@@ -507,77 +586,6 @@ int main()
         Process new_process(main_vector.GetSize() + 1, time_length);
         main_vector.insert_task(main_vector.GetSize(), new_process);
     }
-
-    // Pętla czytająca komendy
-    char command;
-    int task_counter = n; // Zmienna śledząca CAŁKOWITĄ liczbę dodanych zadań, żeby nadawać poprawne ID
-    Process *lpt_sorted_tasks = nullptr;
-    Process *spt_sorted_tasks = nullptr;
-    bool lpt_vector_changed = true;
-    bool spt_vector_changed = true;
-    while (cin >> command)
-    {
-        if (command == '+')
-        {
-            int index_to_insert;
-            double time_length;
-            cin >> index_to_insert >> time_length;
-
-            task_counter++; // Zwiększamy licznik wszystkich zadań w historii
-
-            // Instrukcja mówi: "+ k p - dodanie zadania na k-tej pozycji".
-            // W wektorze pozycje liczymy od 0, więc k-ta pozycja (np. 1-sza) to indeks k-1 (czyli 0).
-            Process new_process(task_counter, time_length);
-
-            // Wstawiamy na wyznaczony indeks
-            main_vector.insert_task(index_to_insert - 1, new_process);
-            lpt_vector_changed = true;
-            spt_vector_changed = true;
-        }
-        else if (command == '-')
-        {
-            int id_to_remove;
-            cin >> id_to_remove;
-            main_vector.remove_task(id_to_remove);
-            lpt_vector_changed = true;
-            spt_vector_changed = true;
-        }
-        else if (command == 'L')
-        {
-            int machines_count;
-            cin >> machines_count;
-            LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed);
-        }
-        else if (command == 'S')
-        {
-            int machines_count;
-            cin >> machines_count;
-            SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed);
-        }
-        // Zostawiamy puste instrukcje dla M i A, żeby system nie rzucił błędem, gdy na nie trafi w teście
-        else if (command == 'B')
-        {
-            int machines_count;
-            cin >> machines_count;
-            B(main_vector, machines_count);
-            // Na razie ignorujemy i czekamy na napisanie algorytmów
-        }
-        else if (command == 'M')
-        {
-            int machines_count;
-            cin >> machines_count;
-            M(main_vector, machines_count);
-            // Na razie ignorujemy i czekamy na napisanie algorytmów
-        }
-        else if (command == 'A')
-        {
-            int machines_count;
-            cin >> machines_count;
-            A(main_vector, machines_count);
-            // Na razie ignorujemy i czekamy na napisanie algorytmów
-        }
-    }
-    delete[] lpt_sorted_tasks;
-    delete[] spt_sorted_tasks;
+    handle_commands(main_vector, initial_task_amount);
     return 0;
 }
