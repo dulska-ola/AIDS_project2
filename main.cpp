@@ -89,7 +89,7 @@ void sorting(Process *tasks, int beggining, int finish, bool descending)
     }
     // it goes on and on, in the end we have a sorted array
 }
-
+// we cannot use vector library so i wrote my own
 class MyOwnVector
 {
 private:
@@ -163,8 +163,35 @@ struct Machine
         current_queue = 0;
     }
 };
+// printing schedule
+void print_machines_schedule(Machine *machines, int amount_of_machines)
+{
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        printf("M%d:", i + 1);
+        // we need to calculate that again, the previous time was only for calculating sigmaC
+        double current_time_on_that_machine = 0;
+        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
+        {
+            // wee look at the amount of tasks in queue
+            Process current_task = machines[i].assigned_tasks.GetTask(j);
+            current_time_on_that_machine += current_task.time_length;
 
-void cout_schedule(Machine *machines, int amount_of_machines)
+            if (current_task.is_completed)
+            {
+                // we go like that through every task, so current time on that machine
+                // for every task is equal to its time of execution on that machine
+                printf("( C%d = %g )", current_task.id_number, current_time_on_that_machine);
+            }
+            else
+            {
+                printf("( P%d = %g )", current_task.id_number, current_time_on_that_machine);
+            }
+        }
+        printf("\n");
+    }
+}
+void calculating_and_printing_Cmax_sigmaC(Machine *machines, int amount_of_machines)
 {
     double Cmax = 0;   // final execution ending time
     double sigmaC = 0; // sum of all singular tasks finish times
@@ -193,33 +220,14 @@ void cout_schedule(Machine *machines, int amount_of_machines)
         }
     }
     printf("Cmax: %g\nsigmaC: %g\n", Cmax, sigmaC);
-
-    // cout of tasks assigned to machines
-    for (int i = 0; i < amount_of_machines; i++)
-    {
-        printf("M%d:", i + 1);
-        // we need to calculate that again, the previous time was only for calculating sigmaC
-        double current_time_on_that_machine = 0;
-        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
-        {
-            // wee look at the amount of tasks in queue
-            Process current_task = machines[i].assigned_tasks.GetTask(j);
-            current_time_on_that_machine += current_task.time_length;
-
-            if (current_task.is_completed)
-            {
-                // we go like that through every task, so current time on that machine
-                // for every task is equal to its time of execution on that machine
-                printf("( C%d = %g )", current_task.id_number, current_time_on_that_machine);
-            }
-            else
-            {
-                printf("( P%d = %g )", current_task.id_number, current_time_on_that_machine);
-            }
-        }
-        printf("\n");
-    }
 }
+void cout_schedule(Machine *machines, int amount_of_machines)
+{
+    calculating_and_printing_Cmax_sigmaC(machines, amount_of_machines);
+    // cout of tasks assigned to machines
+    print_machines_schedule(machines, amount_of_machines);
+}
+
 void assign_task_to_machine(Machine &machine, Process task)
 {
     // we add time of the task to the queue
@@ -275,6 +283,15 @@ void distribute_tasks_among_machines(Process *task_local_copy, int size, int amo
     cout_schedule(machines, amount_of_machines);
     delete[] machines;
 }
+Process *creating_local_copy_of_mainVector(MyOwnVector &vector, int size)
+{
+    Process *array = new Process[size];
+    for (int i = 0; i < size; i++)
+    {
+        array[i] = vector.GetTask(i);
+    }
+    return array;
+}
 // algorithms
 void B(MyOwnVector &vector, int amount_of_machines)
 {
@@ -285,11 +302,7 @@ void B(MyOwnVector &vector, int amount_of_machines)
         return;
     }
     // sorting process
-    Process *tasks_local_copy = new Process[size];
-    for (int i = 0; i < size; i++)
-    {
-        tasks_local_copy[i] = vector.GetTask(i);
-    }
+    Process *tasks_local_copy = creating_local_copy_of_mainVector(vector, size);
     distribute_tasks_among_machines(tasks_local_copy, size, amount_of_machines);
     delete[] tasks_local_copy;
 }
@@ -305,11 +318,7 @@ void LPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
     if (vector_changed)
     {
         delete[] sorted_tasks_copy;
-        sorted_tasks_copy = new Process[size];
-        for (int i = 0; i < size; i++)
-        {
-            sorted_tasks_copy[i] = vector.GetTask(i);
-        }
+        sorted_tasks_copy = creating_local_copy_of_mainVector(vector, size);
         sorting(sorted_tasks_copy, 0, size - 1, true);
         vector_changed = false;
     }
@@ -327,11 +336,7 @@ void SPT(MyOwnVector &vector, int amount_of_machines, Process *&sorted_tasks_cop
     if (vector_changed)
     {
         delete[] sorted_tasks_copy;
-        sorted_tasks_copy = new Process[size];
-        for (int i = 0; i < size; i++)
-        {
-            sorted_tasks_copy[i] = vector.GetTask(i);
-        }
+        sorted_tasks_copy = creating_local_copy_of_mainVector(vector, size);
         sorting(sorted_tasks_copy, 0, size - 1, false);
         vector_changed = false;
     }
