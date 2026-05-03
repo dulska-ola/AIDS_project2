@@ -1,5 +1,4 @@
 #include <iostream>
-#include <cstdlib>
 #include <cstdio>
 #include <ctime>
 using namespace std;
@@ -36,9 +35,9 @@ int what_is_bigger_and_whats_not(Process *tasks, int beggining, int finish, bool
     int i = beggining - 1;                   // i is the element before the start of the array
     for (int j = beggining; j < finish; j++) // j is the first element of the array
     {
-
+        // should_we_swap tells us if we should pull tasks[j] to the beggining of the array
         bool should_we_swap = false;
-
+        // descending = malejąco
         if (descending && tasks[j].time_length > theChosenOne.time_length)
         {
             should_we_swap = true;
@@ -71,15 +70,15 @@ int what_is_bigger_and_whats_not(Process *tasks, int beggining, int finish, bool
     // we do that till we reach the last task in the array, then we put it in the right place,
     //  so in the middle of the array (at index i+1)
     swap(tasks[i + 1], tasks[finish]);
-    return i + 1; // thats why we return i+1, cause thats the place where our chosen one is
+    return i + 1; // thats why we return i+1, cause thats the place where our chosen one is now
 }
 void sorting(Process *tasks, int beggining, int finish, bool descending)
-{ // descending = malejąco
+{
     if (beggining < finish)
     {
         int middle_index = beggining + (finish - beggining) / 2; // we are saving time here, because we are using quick sort algorithm, the first part of sorting porcess
-        swap(tasks[middle_index], tasks[finish]);                // is taking our chosen one and palcing it in the middle of the array, and that is exactly what we are doing here
-        // instead of running what is bigger and what is not for the chosen one, we are just swaping it with the middle task of the array, its much faster
+        swap(tasks[middle_index], tasks[finish]);                // is taking our chosen one and placing it in the middle of the array, and that is exactly what we are doing here
+        // instead of running what is bigger and what is not for the chosen one, we are just swaping it with the middle task of the array(doesnt really have to be in the middle)
 
         int theChosenOne_index = what_is_bigger_and_whats_not(tasks, beggining, finish, descending);
         // we end up with the chosen one in the middle, on its left there are shorter tasks(or longer if we are descending way)
@@ -89,6 +88,7 @@ void sorting(Process *tasks, int beggining, int finish, bool descending)
     }
     // it goes on and on, in the end we have a sorted array
 }
+
 // we cannot use vector library so i wrote my own
 class MyOwnVector
 {
@@ -122,15 +122,16 @@ public:
             {
                 newPointer[i] = tasks[i]; // we take everything from the old (too small) array into our new bigger one
             }
-            delete[] tasks;         // we delete the old array
-            tasks = newPointer;     // now our new array can take the name of the old one
+            delete[] tasks;     // we delete the old array
+            tasks = newPointer; // now our new array can take the name of the old one
+            //(tasks pointer now points to the new bigger array)
             capacity = newCapacity; // and our new capacity can take the name of the old one
         }
-        for (int i = size; i > index; i--)
+        for (int i = size; i > index; i--) // we go from the end of the array
         {
-            tasks[i] = tasks[i - 1];
+            tasks[i] = tasks[i - 1]; // we move tasks to the right
         }
-        tasks[index] = inserted_process;
+        tasks[index] = inserted_process; // and insert the process in the right place
         size++;
     }
     void remove_task(int index)
@@ -138,11 +139,11 @@ public:
         for (int i = 0; i < size; i++)
         {
             if (tasks[i].id_number == index)
-            { // if we found the right task with the right id
-                for (int j = i; j < size - 1; j++)
+            {                                      // if we found the right task with the right id
+                for (int j = i; j < size - 1; j++) // here from the index
                 {
                     tasks[j] = tasks[j + 1]; // we move all of the tasks on its right side to the left,
-                    // so the task we want to delete is being overwritten
+                    // so the task we want to delete(tasks[i]) is being overwritten
                 }
                 size--;
                 break; // just in case, we already found what we wanted and deleted it so our job is done here
@@ -151,25 +152,55 @@ public:
     }
     ~MyOwnVector()
     {
-        delete[] tasks; // so here we neew [] to delete the whole array of memory
+        delete[] tasks; // here we need [] to delete the whole array of memory
     }
 };
 struct Machine
 {
     MyOwnVector assigned_tasks;
-    double current_queue = 0;
+    double current_queue = 0; // sum of time_length of all tasks assigned
     Machine()
     {
         current_queue = 0;
     }
 };
 // printing schedule
+void calculating_and_printing_Cmax_sigmaC(Machine *machines, int amount_of_machines)
+{
+    double Cmax = 0;   // final execution ending time on one machine
+    double sigmaC = 0; // sum of all singular tasks finish times
+
+    for (int i = 0; i < amount_of_machines; i++)
+    {
+        // finding Cmax among our machines
+        if (machines[i].current_queue > Cmax)
+        {
+            Cmax = machines[i].current_queue;
+        }
+        // counting of sigmaC
+        double current_time_on_that_machine = 0;
+        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
+        {
+            // we look at every task on machine[i], one by one
+            Process current_task = machines[i].assigned_tasks.GetTask(j);
+            current_time_on_that_machine += current_task.time_length; // we sum tasks lengths
+
+            if (current_task.is_completed)
+            {                                           // and increase sigmaC
+                sigmaC += current_time_on_that_machine; // VERY IMPORTANT
+                // here we add all times of all of the tasks from specific machine
+                // BUT ONLY IF that task is completed
+            }
+        }
+    }
+    printf("Cmax: %g\nsigmaC: %g\n", Cmax, sigmaC);
+}
 void print_machines_schedule(Machine *machines, int amount_of_machines)
 {
     for (int i = 0; i < amount_of_machines; i++)
     {
-        printf("M%d:", i + 1);
-        // we need to calculate that again, the previous time was only for calculating sigmaC
+        printf("M%d:", i + 1); // plus one so that we dont have M0: in the output, that would be weird
+
         double current_time_on_that_machine = 0;
         for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
         {
@@ -191,36 +222,7 @@ void print_machines_schedule(Machine *machines, int amount_of_machines)
         printf("\n");
     }
 }
-void calculating_and_printing_Cmax_sigmaC(Machine *machines, int amount_of_machines)
-{
-    double Cmax = 0;   // final execution ending time
-    double sigmaC = 0; // sum of all singular tasks finish times
 
-    for (int i = 0; i < amount_of_machines; i++)
-    {
-        // finding Cmax among our machines
-        if (machines[i].current_queue > Cmax)
-        {
-            Cmax = machines[i].current_queue;
-        }
-        // counting of sigmaC
-        double current_time_on_that_machine = 0;
-        for (int j = 0; j < machines[i].assigned_tasks.GetSize(); j++)
-        {
-            // co to jest to size tak wsm?? na co my wsm patrzymy tutaj??
-            Process current_task = machines[i].assigned_tasks.GetTask(j);
-            current_time_on_that_machine += current_task.time_length;
-
-            if (current_task.is_completed)
-            {
-                sigmaC += current_time_on_that_machine; // VERY IMPORTANT
-                // here we add all times of all of the tasks from specific machine
-                // BUT ONLY IF that task is completed
-            }
-        }
-    }
-    printf("Cmax: %g\nsigmaC: %g\n", Cmax, sigmaC);
-}
 void cout_schedule(Machine *machines, int amount_of_machines)
 {
     calculating_and_printing_Cmax_sigmaC(machines, amount_of_machines);
@@ -485,7 +487,8 @@ void A(MyOwnVector &vector, int amount_of_machines)
     delete[] machines_loads;
 }
 
-void handle_task_addition_command(MyOwnVector &main_vector, int &task_counter, bool &lpt_vector_changed, bool &spt_vector_changed){
+void handle_task_addition_command(MyOwnVector &main_vector, int &task_counter, bool &lpt_vector_changed, bool &spt_vector_changed)
+{
     int index_to_insert;
     double time_length;
     cin >> index_to_insert >> time_length;
@@ -498,26 +501,39 @@ void handle_task_addition_command(MyOwnVector &main_vector, int &task_counter, b
     lpt_vector_changed = true;
     spt_vector_changed = true;
 }
-void handle_task_removal_command(MyOwnVector &main_vector, bool &lpt_vector_changed, bool &spt_vector_changed){
+void handle_task_removal_command(MyOwnVector &main_vector, bool &lpt_vector_changed, bool &spt_vector_changed)
+{
     int id_to_remove;
     cin >> id_to_remove;
     main_vector.remove_task(id_to_remove);
     lpt_vector_changed = true;
     spt_vector_changed = true;
 }
-void handle_algorithms_commands(char command, MyOwnVector &main_vector, Process *&lpt_sorted_tasks, Process *&spt_sorted_tasks, bool &lpt_vector_changed, bool &spt_vector_changed){
+void handle_algorithms_commands(char command, MyOwnVector &main_vector, Process *&lpt_sorted_tasks, Process *&spt_sorted_tasks, bool &lpt_vector_changed, bool &spt_vector_changed)
+{
     int machines_count;
     cin >> machines_count;
     switch (command)
     {
-        case 'L': LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed); break;
-        case 'S': SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed); break;
-        case 'B': B(main_vector, machines_count); break;
-        case 'M': M(main_vector, machines_count); break;
-        case 'A': A(main_vector, machines_count); break;
+    case 'L':
+        LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed);
+        break;
+    case 'S':
+        SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed);
+        break;
+    case 'B':
+        B(main_vector, machines_count);
+        break;
+    case 'M':
+        M(main_vector, machines_count);
+        break;
+    case 'A':
+        A(main_vector, machines_count);
+        break;
     }
 }
-void handle_commands(MyOwnVector &main_vector, int initial_task_amount){
+void handle_commands(MyOwnVector &main_vector, int initial_task_amount)
+{
     char command;
     int task_counter = initial_task_amount; // Zmienna śledząca CAŁKOWITĄ liczbę dodanych zadań, żeby nadawać poprawne ID
     Process *lpt_sorted_tasks = nullptr;
@@ -527,39 +543,50 @@ void handle_commands(MyOwnVector &main_vector, int initial_task_amount){
 
     while (cin >> command)
     {
-        switch(command)
+        switch (command)
         {
-            case '+':
+        case '+':
+        {
+            handle_task_addition_command(main_vector, task_counter, lpt_vector_changed, spt_vector_changed);
+            break;
+        }
+        case '-':
+        {
+            handle_task_removal_command(main_vector, lpt_vector_changed, spt_vector_changed);
+            break;
+        }
+        case 'L':
+        case 'B':
+        case 'S':
+        case 'A':
+        case 'M':
+        {
+            int machines_count;
+            cin >> machines_count;
+            switch (command)
             {
-                handle_task_addition_command(main_vector, task_counter, lpt_vector_changed, spt_vector_changed);
-                break;
-            }
-            case '-':
-            {
-                handle_task_removal_command(main_vector, lpt_vector_changed, spt_vector_changed);
-                break;
-            }
             case 'L':
-            case 'B':
+                LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed);
+                break;
             case 'S':
-            case 'A':
+                SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed);
+                break;
+            case 'B':
+                B(main_vector, machines_count);
+                break;
             case 'M':
-            {
-                int machines_count;
-                cin >> machines_count;
-               switch (command)
-                {
-                    case 'L': LPT(main_vector, machines_count, lpt_sorted_tasks, lpt_vector_changed); break;
-                    case 'S': SPT(main_vector, machines_count, spt_sorted_tasks, spt_vector_changed); break;
-                    case 'B': B(main_vector, machines_count); break;
-                    case 'M': M(main_vector, machines_count); break;
-                    case 'A': A(main_vector, machines_count); break;
-                }
+                M(main_vector, machines_count);
+                break;
+            case 'A':
+                A(main_vector, machines_count);
                 break;
             }
-            default:{
-                break;
-            }
+            break;
+        }
+        default:
+        {
+            break;
+        }
         }
     }
     delete[] lpt_sorted_tasks;
@@ -573,7 +600,8 @@ int main()
     MyOwnVector main_vector;
     int initial_task_amount;
     // Sprawdzamy, czy plik wejściowy nie jest pusty i czytamy pierwszą liczbę (n)
-    if (!(cin >> initial_task_amount)){
+    if (!(cin >> initial_task_amount))
+    {
         return 0;
     }
 
